@@ -1,6 +1,6 @@
 Pin: api-standardize e6b0dbab5599689d965bc18a71be67c809d99d0f + honk 3ae980fed extension
 
-SHA-256: 635a611ae1e96ce2fdd93d44f97e5a664e2a333cd950e87366748d2050f31375
+SHA-256: b27057afd9889dbc64108f72cf277808feccbc4978b425cc9ba885e32ec630a2
 
 openapi.yaml combines api-standardize `source/openapi.yaml` at commit
 e6b0dbab5599689d965bc18a71be67c809d99d0f with the unchanged
@@ -14,5 +14,8 @@ The bundle also adds MaskedHttpUrl, the type of a check_url read back with liste
 secrets masked; honk's fixture mirrors it byte for byte.
 The negative cache coverage and entry kind were dropped to match honk removing
 its negative cache.
+The bundle drops the `pattern` of ProviderCreate.name ahead of the matching
+api-standardize and honk changes: a subscription tag may be any text the
+configuration can quote, and names outside [A-Za-z0-9_.-] are written quoted.
 
 Regenerate src/api/types.ts with `pnpm gen:api`.
