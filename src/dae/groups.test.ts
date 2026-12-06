@@ -48,6 +48,14 @@ describe('group entries', () => {
     ]);
   });
 
+  it('keeps a bracketed latency annotation on its filter', () => {
+    const source = 'group {\n  g {\n    filter: name(edge) [add_latency: -5ms]\n    policy: random\n  }\n}';
+    expect(readGroupEntries(source)[0].filters).toEqual(['name(edge) [add_latency: -5ms]']);
+    const edit = (param: string) => writeGroupEntry(source, 'g', {policy: 'random', filters: [`name(edge) [${param}]`]});
+    expect(edit('add_latency: -5ms')).toBe(source);
+    expect(edit('add_latency: 10ms')).toContain('filter: name(edge) [add_latency: 10ms]');
+  });
+
   it('rewrites filters and policy and keeps the other lines', () => {
     const next = writeGroupEntry(text, 'hk', {filters: ["subtag('airport')"], policy: 'score'});
     expect(next).toContain(

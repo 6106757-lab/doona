@@ -16,13 +16,28 @@ export type GroupEntry = {
   to: number;
 };
 
+// A filter owns its bracketed latency annotation: the colon inside it is not another group field.
+function groupFields(text: string, block: TextBlock, tokens: TextToken[]) {
+  const fields = blockFields(text, block, tokens);
+  for (let i = fields.length - 1; i > 0; i--) {
+    const filter = fields[i - 1];
+    const annotation = fields[i];
+    if (filter.name !== 'filter' || !(annotation.name.startsWith('[') || filter.value.endsWith('['))) continue;
+    filter.valueTo = filter.to = annotation.to;
+    filter.value = text.slice(filter.valueFrom, filter.valueTo).trim();
+    fields.splice(i, 1);
+  }
+  for (const field of fields) if (field.name === 'filter') field.value = field.value.replace(/[ \t]*\r?\n\s*(?=&&)/g, ' ');
+  return fields;
+}
+
 export function readGroupEntries(text: string): GroupEntry[] {
   const {blocks, tokens} = scanConfig(text);
   return blocks
     .filter(block => block.name === 'group')
     .flatMap(block =>
       block.children.map(entry => {
-        const fields = blockFields(text, entry, tokens);
+        const fields = groupFields(text, entry, tokens);
         const head = tokens.find(token => token.from === entry.from);
         const last = (name: string) => fields.filter(field => field.name === name).at(-1)?.value ?? null;
         return {
@@ -79,7 +94,7 @@ export function writeGroupEntry(text: string, name: string, next: GroupEntryUpda
     const lineStart = text.lastIndexOf('\n', entry.from - 1) + 1;
     const prefix = text.slice(lineStart, entry.from);
     const indent = /^\s*$/.test(prefix) ? prefix : '  ';
-    const fields = blockFields(text, entry, tokens);
+    const fields = groupFields(text, entry, tokens);
     const bodyStart = entry.open + 1;
     const old = text.slice(bodyStart, entry.close);
     const inner = old.match(/\n([ \t]+)\S/)?.[1] ?? indent + (indent || '    ');
