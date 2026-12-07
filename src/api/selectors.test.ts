@@ -147,7 +147,7 @@ it("keeps a connection row's identity across snapshots that re-read it unchanged
   expect(next[1]).not.toBe(first[1]);
 });
 
-it('takes the latest result per family of the preferred measurement, whatever its warmth', async () => {
+it('prefers a warm healthy result for the latency, but the state follows the newest result', async () => {
   const [node] = (await createMockApi().nodes({limit: 1})).nodes;
   const base = {...node.health[0], transport: 'tcp' as const, purpose: 'data' as const, ip_version: 'ipv4' as const};
   const at = (minute: number) => `2026-12-04T10:0${minute}:00Z`;
@@ -164,8 +164,9 @@ it('takes the latest result per family of the preferred measurement, whatever it
   // A background check's failure does not hide a later cold probe, and a later cold failure replaces an earlier warm success.
   expect(preferredObservation([failed, probed])).toBe(probed);
   expect(preferredObservation([warm, {...failed, warmth: 'cold', observed_at: at(3)}])?.state).toBe('unavailable');
-  // Each family keeps its own latest result: an older IPv6 failure does not outweigh a later IPv4 success.
-  expect(preferredObservation([warm, probed, {...failed, ip_version: 'ipv6'}])).toBe(probed);
+  // A one-off cold probe does not push the shown latency above the warm connection traffic actually uses, and an
+  // older IPv6 failure does not outweigh a later IPv4 success.
+  expect(preferredObservation([warm, probed, {...failed, ip_version: 'ipv6'}])).toBe(warm);
   // A later bare connect to the server endpoint does not replace a measurement through the node.
   expect(preferredObservation([failed, {...probed, measurement: 'tcp_connect', observed_at: at(4)}])).toBe(failed);
 });

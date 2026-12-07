@@ -33,8 +33,8 @@ export function safeHttpUrl(value: string): boolean {
 
 // Backends offer different TCP data probes and keep each one's last result. Prefer the measurement that went through the
 // node over a bare connect to its server endpoint, which says nothing about a UDP-only protocol; unknown values sort
-// last. Within it each family's latest result counts whatever its warmth, so a background check's old failure does not
-// hide a later probe; warmth orders only results observed together.
+// last. Within it the state follows the newest result, but the shown latency follows the warmest healthy one, so a
+// background check's old failure does not hide a later probe and a one-off cold probe does not push the latency up.
 const warmthRank: Record<string, number> = {warm: 0, unknown: 1, mixed: 2, cold: 3};
 const measurementRank: Record<string, number> = {
   http_headers: 0,
@@ -55,12 +55,33 @@ export function preferredObservation<T extends HealthObservation>(health: T[]): 
   const best = Math.min(...data.map(measurementOrder));
   return latestObservation(data.filter(h => measurementOrder(h) === best));
 }
-// Each family's latest row, the best ranked among rows observed together, with IPv4 and IPv6 folded into one state.
+// Each family's row: when the state changed, the newest result counts, so a later success replaces an older
+// failure and a later failure replaces an earlier success; when both are healthy, the warmest result counts
+// for the shown latency, so a one-off cold probe does not push it above the connection traffic actually uses.
+// Warmth orders only results observed together. IPv4 and IPv6 fold into one state.
 function latestObservation<T extends HealthObservation>(rows: T[]): T | undefined {
   const latest = new Map<T['ip_version'], T>();
   for (const h of rows) {
     const kept = latest.get(h.ip_version);
-    if (!kept || (Date.parse(h.observed_at) - Date.parse(kept.observed_at) || observationRank(kept) - observationRank(h)) > 0) latest.set(h.ip_version, h);
+    if (!kept) {
+      latest.set(h.ip_version, h);
+      continue;
+    }
+    const timeDiff = Date.parse(h.observed_at) - Date.parse(kept.observed_at);
+    const healthy = (row: T) => (row.state === 'healthy' ? 0 : 1);
+    let replace: boolean;
+    if (healthy(h) !== healthy(kept)) {
+      // The state changed: the newest result counts.
+      replace = timeDiff > 0 || (timeDiff === 0 && observationRank(kept) - observationRank(h) > 0);
+    } else if (h.state === 'healthy') {
+      // Both healthy: the warmest result counts for the shown latency, whatever its age.
+      const warmthDiff = (warmthRank[h.warmth] ?? 1) - (warmthRank[kept.warmth] ?? 1);
+      replace = warmthDiff < 0 || (warmthDiff === 0 && timeDiff > 0);
+    } else {
+      // Both failed: the newest counts.
+      replace = timeDiff > 0 || (timeDiff === 0 && observationRank(kept) - observationRank(h) > 0);
+    }
+    if (replace) latest.set(h.ip_version, h);
   }
   return foldFamilies([...latest.values()]);
 }
