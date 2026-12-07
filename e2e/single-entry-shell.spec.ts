@@ -1,7 +1,7 @@
 import {expect, mockBackend, test, box} from './fixtures';
 import {writeMode} from '../src/dae/outboundMode';
 
-const issues = 'https://github.com/Zakkaus/doona/issues';
+const issues = 'https://github.com/6106757-lab/honk-inbound/issues';
 
 for (const width of [1440, 390]) {
   for (const [lang, label] of [
