@@ -14,7 +14,7 @@ import {Feedback} from './ui';
 import {BrandMark} from './ui/BrandMark';
 import {RowEntrance} from './ui/motion';
 
-const repository = 'https://github.com/Zakkaus/doona';
+const repository = 'https://github.com/6106757-lab/doona';
 
 export function AboutPanel({connection}: {connection: Connection}) {
   const t = useMessages();

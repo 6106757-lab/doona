@@ -1,1 +1,1 @@
-export const issuesUrl = 'https://github.com/Zakkaus/doona/issues';
+export const issuesUrl = 'https://github.com/6106757-lab/honk-inbound/issues';
