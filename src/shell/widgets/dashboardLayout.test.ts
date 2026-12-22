@@ -8,13 +8,13 @@ const ids = (layout: ReturnType<typeof dashboardDefaults>) => layout.sections.ma
 const main = [
   ['mode', 'global', 'status'],
   ['download', 'upload', 'connections', 'latency', 'cpu'],
-  ['history', 'outbounds'],
+  ['history', 'policyGroups'],
   ['ranking', 'memory', 'notices']
 ];
 it("defaults to origin/main's sections card for card, then the extensions, and round trips", () => {
   const defaults = dashboardDefaults();
   expect(ids(defaults).slice(0, 4)).toEqual(main);
-  expect(ids(defaults)[4]).toEqual(['nodeLatency', 'connectionOutbounds', 'dnsAnswers', 'policyGroups']);
+  expect(ids(defaults)[4]).toEqual(['nodeLatency', 'connectionOutbounds', 'dnsAnswers', 'outbounds']);
   expect(parseDashboard(JSON.parse(JSON.stringify(defaults)))).toEqual(defaults);
   expect(dashboardItems(defaults).filter(mainCard)).toHaveLength(13);
   expect(parseDashboard({version: 2, sections: []}).sections.every(section => !section.items.length)).toBe(true);

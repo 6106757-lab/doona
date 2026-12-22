@@ -16,7 +16,7 @@ export const defaultDashboard: readonly SkeletonSection[] = [
   },
   {
     profile: 'traffic',
-    cards: [['history'], ['outbounds']]
+    cards: [['history'], ['policyGroups']]
   },
   {
     profile: 'details',
@@ -24,6 +24,6 @@ export const defaultDashboard: readonly SkeletonSection[] = [
   },
   {
     profile: 'extensions',
-    cards: [['nodeLatency', {size: 'wide', typical: true}], ['connectionOutbounds'], ['dnsAnswers'], ['policyGroups']]
+    cards: [['nodeLatency', {size: 'wide', typical: true}], ['connectionOutbounds'], ['dnsAnswers'], ['outbounds']]
   }
 ];

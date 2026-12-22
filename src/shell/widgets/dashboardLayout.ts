@@ -9,7 +9,7 @@ export type DashboardLayout = {version: 3; sections: Section[]};
 const mainSections: Record<Exclude<Profile, 'extensions'>, WidgetId[]> = {
   quick: ['mode', 'global', 'status'],
   metrics: ['download', 'upload', 'connections', 'latency', 'cpu'],
-  traffic: ['history', 'outbounds'],
+  traffic: ['history', 'policyGroups'],
   details: ['ranking', 'memory', 'notices']
 };
 const mainForms: Partial<Record<WidgetId, Widget['form']>> = {history: 'area', memory: 'area', status: 'facts'};
@@ -39,7 +39,7 @@ export const dashboardDefaults = (): DashboardLayout =>
     ...Object.entries(mainSections).map(([id, ids]): [Profile, Widget[]] => [id as Profile, ids.map(mainWidget)]),
     [
       'extensions',
-      [{...defaultWidget('nodeLatency'), size: 'wide'}, defaultWidget('connectionOutbounds'), defaultWidget('dnsAnswers'), defaultWidget('policyGroups')]
+      [{...defaultWidget('nodeLatency'), size: 'wide'}, defaultWidget('connectionOutbounds'), defaultWidget('dnsAnswers'), defaultWidget('outbounds')]
     ]
   ]);
 export const dashboardItems = (layout: DashboardLayout) => layout.sections.flatMap(section => section.items);
