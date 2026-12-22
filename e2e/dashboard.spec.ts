@@ -995,9 +995,9 @@ for (const [profile, id, width, choice] of [
   ['metrics', 'upload', 768, '1/3'],
   ['quick', 'status', 1440, '1/3'],
   ['quick', 'status', 1180, '1/3'],
-  ['traffic', 'outbounds', 1280, '1/3'],
-  ['traffic', 'outbounds', 1180, '1/3'],
-  ['traffic', 'outbounds', 1024, '1/3']
+  ['traffic', 'policyGroups', 1280, '1/3'],
+  ['traffic', 'policyGroups', 1180, '1/3'],
+  ['traffic', 'policyGroups', 1024, '1/3']
 ] as const)
   test(`choosing one card's width keeps every other Auto card in its section where it was and as large: ${profile} at ${width} px`, async ({page}) => {
     await page.setViewportSize({width, height: 1000});

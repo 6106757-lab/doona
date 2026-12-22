@@ -7,7 +7,7 @@ import {DashboardSection, DashboardTile, sectionGrid} from '../../ui/DashboardTi
 import {useCapabilities} from '../../store';
 import {ResourcePreview} from '../../store/preview';
 import {useDashboardLayout, saveDashboard} from './dashboardSettings';
-import {dashboardItems, mapWidgets, tileOf, type DashboardLayout} from './dashboardLayout';
+import {dashboardItems, mainCard, mapWidgets, tileOf, type DashboardLayout} from './dashboardLayout';
 import {instanceId, registry, replaceWidget, type Widget} from './layout';
 import {GettingStarted, RuntimeAlert, useGettingStarted} from '../../features/activity/widgets';
 import {CardJump} from './CardJump';
@@ -78,7 +78,9 @@ function DashboardModule({item, onChange}: {item: Widget; onChange: (item: Widge
   const [ref, visible] = useNearViewport(undefined, 0);
   return (
     <DashboardTile tile={tileOf(item)} card={cardOf(item)} visible={visible} targetRef={ref}>
-      <ResourcePreview value={!visible}>
+      {/* Main's own cards load wherever they sit, as outbounds now defaults below the fold in extensions; the
+          general cards keep the off-screen preview hold. */}
+      <ResourcePreview value={!visible && !mainCard(item)}>
         <WidgetCard item={item} onChange={onChange} />
       </ResourcePreview>
     </DashboardTile>
