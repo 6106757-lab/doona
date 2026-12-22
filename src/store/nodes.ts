@@ -1,4 +1,4 @@
-import {useCallback, useState} from 'react';
+import {useCallback, useEffect, useState} from 'react';
 import {MAX_PAGE, poll} from './cadence';
 import {ApiError, LocalError} from '../api/error';
 import {getApi} from '../api/index';
@@ -225,5 +225,11 @@ export function useGeodata(enabled = true) {
       }),
     [api, run, refetch]
   );
+  // While an update runs, re-read the status so its progress line moves.
+  useEffect(() => {
+    if (busy === null) return;
+    const timer = setInterval(() => refetch(), 2000);
+    return () => clearInterval(timer);
+  }, [busy, refetch]);
   return {...resource, busy: busy !== null, update};
 }

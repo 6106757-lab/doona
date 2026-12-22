@@ -31,6 +31,7 @@ type ConfigurationApi = Pick<
   | 'runtimeSettings'
   | 'patchRuntimeSettings'
   | 'startReload'
+  | 'restartEngine'
   | 'startSuspend'
   | 'startResume'
 >;
@@ -413,6 +414,9 @@ export function createConfiguration(
         const generation = advance();
         return {active_generation_id: generation, datapath_generation_id: generation};
       });
+    },
+    restartEngine: async signal => {
+      signal?.throwIfAborted();
     },
     startSuspend: async signal => {
       signal?.throwIfAborted();

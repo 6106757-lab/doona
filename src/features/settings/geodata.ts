@@ -110,7 +110,13 @@ export function statusLine(
   checksum: 'sha256sum' | 'pinned' | null = 'sha256sum',
   lang?: Lang
 ) {
-  if (updating) return {text: t('settings.geodataUpdating'), error: false};
+  if (updating) {
+    const progress = (data as {progress?: {stage: string; asset: string | null; elapsed_seconds: number} | null} | undefined)?.progress;
+    if (progress?.stage === 'downloading' && progress.asset)
+      return {text: t('settings.geodataDownloading', {asset: progress.asset, seconds: progress.elapsed_seconds}), error: false};
+    if (progress?.stage === 'applying') return {text: t('settings.geodataApplying', {seconds: progress.elapsed_seconds}), error: false};
+    return {text: t('settings.geodataUpdating'), error: false};
+  }
   // last_error's code is the failed stage and its message is always the same, so a stage without words of its own
   // shows its code beside the message.
   if (data?.last_error) {

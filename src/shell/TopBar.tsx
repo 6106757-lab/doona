@@ -10,13 +10,15 @@ import MoreVertical from '../ui/icons/MoreVertical';
 import Data from '../ui/icons/Data';
 import DataRefresh from '../ui/icons/DataRefresh';
 import Refresh from '../ui/icons/Refresh';
+import Power from '../ui/icons/Power';
 import Search from '../ui/icons/Search';
 import Translate from '../ui/icons/Translate';
 import logo from '../logo.svg';
 import {useT, type Lang} from '../i18n';
-import {Button, ChoiceMenu, Divider, Link} from '../ui/ui';
+import {Button, ChoiceMenu, ConfirmDialog, Divider, Link} from '../ui/ui';
 import {issuesUrl} from '../api/problemReport';
 import {ReloadConfirm} from '../features/shared/ReloadConfirm';
+import {useRestart} from '../features/shared/useRestart';
 import type {SettingsContext} from './preferences';
 import type {Scheme} from './preferences';
 import type {AppearanceMenu, BackendView, PaletteSection, TopBarCommands} from './view';
@@ -73,6 +75,8 @@ export const TopBar = memo(function TopBar({
   const [backendOpen, setBackendOpen] = useState(false);
   const [confirmReload, setConfirmReload] = useState(false);
   const askReload = () => setConfirmReload(true);
+  const [confirmRestart, setConfirmRestart] = useState(false);
+  const {restarting, restart} = useRestart();
   const appearance = {label: t('ui.appearanceSettings'), onAction: () => location.assign(href('settings', {tab: 'appearance'}))};
   return (
     <header className="rp-top">
@@ -137,6 +141,17 @@ export const TopBar = memo(function TopBar({
               <Refresh className="rp-spin-on-press" />
             </Button>
           )}
+          <Button
+            quiet
+            icon
+            label={t('shell.restartEngine')}
+            tip={t('shell.restartEngine')}
+            isPending={restarting}
+            isDisabled={restarting}
+            onPress={() => setConfirmRestart(true)}
+          >
+            <Power />
+          </Button>
           <Divider />
           <LanguageMenu lang={lang} pickLang={pickLang} />
           <PaletteMenu ap={ap} paletteSections={paletteSections} more={appearance} />
@@ -162,6 +177,7 @@ export const TopBar = memo(function TopBar({
             ]}
             actions={[
               ...(commands.reload ? [{label: commands.reload.label, icon: <Refresh />, onAction: askReload}] : []),
+              {label: t('shell.restartEngine'), icon: <Power />, onAction: () => setConfirmRestart(true)},
               {label: backend.title, icon: <Data />, onAction: () => setBackendOpen(true)}
             ]}
           >
@@ -170,6 +186,19 @@ export const TopBar = memo(function TopBar({
           <BackendMenuPopover backend={backend} honk={honk} anchor={narrowMenu} isOpen={backendOpen} onOpenChange={setBackendOpen} />
         </span>
       </div>
+      <ConfirmDialog
+        isOpen={confirmRestart}
+        title={t('ov.restartTitle')}
+        confirmLabel={t('ov.restart')}
+        isDisabled={restarting}
+        onCancel={() => setConfirmRestart(false)}
+        onConfirm={() => {
+          setConfirmRestart(false);
+          restart();
+        }}
+      >
+        <p className="rp-label">{t('ov.restartHelp')}</p>
+      </ConfirmDialog>
       <ReloadConfirm
         isOpen={confirmReload && !!commands.reload}
         onCancel={() => setConfirmReload(false)}

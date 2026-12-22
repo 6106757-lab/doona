@@ -122,6 +122,8 @@ export interface Api {
   flushDnsCache(signal?: AbortSignal): Promise<DeleteMatchingCount>;
   routingTrace(request: RoutingTraceRequest, signal?: AbortSignal): Promise<RoutingTraceResponse>;
   startReload(signal?: AbortSignal): Promise<OperationAccepted>;
+  /** Ask the engine to shut down gracefully so its service manager restarts it. */
+  restartEngine(signal?: AbortSignal): Promise<void>;
   startSuspend(signal?: AbortSignal): Promise<OperationAccepted>;
   startResume(signal?: AbortSignal): Promise<OperationAccepted>;
   pollOperation(accepted: OperationAccepted, signal?: AbortSignal): Promise<OperationState>;

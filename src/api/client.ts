@@ -400,6 +400,15 @@ export function createApi(base: string, token?: string, clock: ServerClock = cre
     // Readable also drops SimulationDnsData.attempt_id, whose contract value is null.
     routingTrace: async (body, signal) => read(await client.POST('/api/v1/routing/trace', {body, signal})) as RoutingTraceResponse,
     startReload: async signal => accepted(await starts.POST('/api/v1/operations/reload', {body: {}, signal})),
+    restartEngine: async signal => {
+      const response = await fetch(baseUrl + '/api/v1/runtime/restart', {
+        method: 'POST',
+        headers: {...headers, 'Content-Type': 'application/json'},
+        body: '{}',
+        signal
+      });
+      if (!response.ok) throw await responseError(response, 'POST');
+    },
     startSuspend: async signal => accepted(await starts.POST('/api/v1/operations/suspend', {body: {}, signal})),
     startResume: async signal => accepted(await starts.POST('/api/v1/operations/resume', {body: {}, signal})),
     pollOperation,
