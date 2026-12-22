@@ -78,9 +78,9 @@ function DashboardModule({item, onChange}: {item: Widget; onChange: (item: Widge
   const [ref, visible] = useNearViewport(undefined, 0);
   return (
     <DashboardTile tile={tileOf(item)} card={cardOf(item)} visible={visible} targetRef={ref}>
-      {/* Main's own cards load wherever they sit, as outbounds now defaults below the fold in extensions; the
-          general cards keep the off-screen preview hold. */}
-      <ResourcePreview value={!visible && !mainCard(item)}>
+      {/* Outbounds loads wherever it sits, as it now defaults below the fold in extensions and its donut has no
+          preview sample; every other card keeps the off-screen preview hold. */}
+      <ResourcePreview value={!visible && !(item.id === 'outbounds' && mainCard(item))}>
         <WidgetCard item={item} onChange={onChange} />
       </ResourcePreview>
     </DashboardTile>

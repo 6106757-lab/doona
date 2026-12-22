@@ -205,7 +205,12 @@
   }
 }
 [data-card='outbounds'] {
-  --h: 98px;
+  --h: 242px;
+}
+@media (max-width: 599.98px) {
+  [data-card='outbounds'] {
+    --h: 218px;
+  }
 }
 /* From tablet width, a card two thirds of its row or wider lists its statistics beside its chart (data-wide, see
    packSection), which makes the CPU and outbounds cards taller. */
@@ -224,14 +229,9 @@
     --chart: var(--rp-chart-stacked-h);
     --h: var(--chart-card);
   }
-  @container rp-tile (width < 656px) {
-    [data-card='history'] {
-      --h: 342px;
-    }
-  }
   @container rp-tile (width < 524px) {
     [data-card='history'] {
-      --h: 370px;
+      --h: 346px;
     }
   }
   @container rp-tile (width < 322px) {
