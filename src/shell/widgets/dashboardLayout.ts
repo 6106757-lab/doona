@@ -29,10 +29,26 @@ export const tileOf = (item: Widget): TileProps => ({
 });
 const mainWidget = (id: WidgetId): Widget => ({...defaultWidget(id), ...(mainForms[id] ? {form: mainForms[id]} : {})});
 // Main's own content renders a card while it keeps main's display, or a value tile's sparkline, which memory offers
-// beside its chart; another display needs the general renderer.
+// beside its chart; another display needs the general renderer. Which cards main renders is fixed by ActivityCard's
+// switch, not by section membership: a card moved between sections (outbounds and policyGroups swapped places in the
+// defaults) keeps its renderer, so neither renders as nothing.
+const mainIds: ReadonlySet<WidgetId> = new Set([
+  'mode',
+  'global',
+  'status',
+  'download',
+  'upload',
+  'connections',
+  'latency',
+  'cpu',
+  'history',
+  'ranking',
+  'memory',
+  'notices',
+  'outbounds'
+]);
 export const mainCard = (item: Widget) =>
-  Object.values(mainSections).some(ids => ids.includes(item.id)) &&
-  (item.form === mainWidget(item.id).form || (registry[item.id].tile === true && item.form === 'sparkline'));
+  mainIds.has(item.id) && (item.form === mainWidget(item.id).form || (registry[item.id].tile === true && item.form === 'sparkline'));
 // Parsed like a stored layout, so a reset draft equals the same layout saved and read back.
 export const dashboardDefaults = (): DashboardLayout =>
   sectioned([

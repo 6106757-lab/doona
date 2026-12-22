@@ -20,6 +20,20 @@ it("defaults to origin/main's sections card for card, then the extensions, and r
   expect(parseDashboard({version: 2, sections: []}).sections.every(section => !section.items.length)).toBe(true);
   expect(parseDashboard({version: 9})).toEqual(defaults);
 });
+it('keeps both swapped cards renderable wherever a saved layout puts them', () => {
+  // Renderer follows the card, not the section: policyGroups has no ActivityCard case, outbounds does.
+  expect(mainCard(defaultWidget('policyGroups'))).toBe(false);
+  expect(mainCard(defaultWidget('outbounds'))).toBe(true);
+  const old = parseDashboard({
+    version: 3,
+    sections: [
+      {id: 'traffic', items: [defaultWidget('history'), defaultWidget('outbounds')]},
+      {id: 'extensions', items: [defaultWidget('policyGroups')]}
+    ]
+  });
+  expect(ids(old)).toEqual([[], [], ['history', 'outbounds'], [], ['policyGroups']]);
+  expect(dashboardItems(old).filter(mainCard).map(instanceId)).toEqual(['outbounds']);
+});
 it.each([
   ['an untouched list into main sections', true, main],
   ['a rearranged list in its order into extensions', false, [[], [], [], [], main.flat().reverse()]]
