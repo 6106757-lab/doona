@@ -421,6 +421,34 @@ section:not(:first-child) > .rp-sec-h {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* On a phone a picker popover is only as wide as the screen leaves it, and the three-column summary would take most of
+   the row and squeeze a node's name out. The name takes a line of its own, and the summary follows beneath it as a
+   compact, left-aligned grid, so a long name still has the full row to read before its ellipsis. */
+@media (max-width: 599.98px) {
+  .rp-item:has(.rp-node-meta) {
+    padding-block: var(--rp-space-1h);
+  }
+  .rp-item:has(.rp-node-meta) .rp-item-text:has(> .desc.aside) {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    row-gap: var(--rp-space-half);
+  }
+  .rp-item:has(.rp-node-meta) .rp-item-text:has(> .desc.aside) .rp-il {
+    flex: none;
+    width: 100%;
+  }
+  .rp-item:has(.rp-node-meta) .rp-item-text > .desc.aside {
+    margin-inline-start: 0;
+    white-space: normal;
+  }
+  .rp-item:has(.rp-node-meta) .rp-item-text > .desc.aside .rp-node-meta-cols {
+    grid-template-columns: 5.2em 4.2em 3.8em;
+  }
+  .rp-item:has(.rp-node-meta) .rp-item-text > .desc.aside .rp-node-meta-cols :is(.rp-node-meta-item.latency, .rp-node-meta-item.ip) {
+    text-align: start;
+  }
+}
 .rp-item.negative {
   color: var(--rp-negative-text);
 }
