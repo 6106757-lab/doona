@@ -40,3 +40,22 @@ it('puts a node summary aside on the label row and announces it as the descripti
   expect(markup).toContain('rp-node-meta-item latency ok">18 ms');
   expect(markup).toContain('rp-node-meta-item ip">IPv4/6');
 });
+
+// A picker row without an address family keeps the third column as a placeholder so the other columns stay lined up.
+it('keeps the picker row columns when a node has no address family', () => {
+  const markup = renderToStaticMarkup(
+    <ListBox aria-label="Nodes">
+      <ListBoxItem id="jp" textValue="jp-01 anytls 不可用">
+        <ItemText i={{id: 'jp', label: 'jp-01', nodeName: true}}>
+          <Text slot="description" className="desc aside">
+            <NodeMeta meta={{protocol: 'anytls', latency: '不可用', tone: 'err'}} columns />
+          </Text>
+        </ItemText>
+      </ListBoxItem>
+    </ListBox>
+  );
+  expect(markup).toContain('rp-node-meta-cols');
+  expect(markup).toContain('rp-node-meta-item proto">anytls');
+  expect(markup).toContain('rp-node-meta-item latency err">不可用');
+  expect(markup).toContain('rp-node-meta-item ip empty" aria-hidden="true">—');
+});

@@ -48,7 +48,7 @@ export function SearchMultiSelect({
       <ItemText i={{id: item.id, label: item.label, nodeName: item.nodeName}}>
         {item.meta ? (
           <Text slot="description" className="desc aside">
-            <NodeMeta meta={item.meta} />
+            <NodeMeta meta={item.meta} columns />
           </Text>
         ) : item.description ? (
           <Text slot="description" className="desc">

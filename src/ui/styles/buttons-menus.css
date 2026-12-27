@@ -391,6 +391,32 @@ section:not(:first-child) > .rp-sec-h {
   flex: none;
   flex-shrink: 0;
 }
+/* A node row's summary is a fixed three-column grid (protocol, latency, address family), so the columns line up down
+   the list even on a row with no address family measured: the empty cell keeps its column with a muted placeholder. */
+.rp-item-text > .desc.aside .rp-node-meta-cols {
+  display: inline-grid;
+  grid-template-columns: 5.5em 4.5em 4em;
+  align-items: baseline;
+  column-gap: var(--rp-space-1h);
+}
+.rp-item-text > .desc.aside .rp-node-meta-cols .rp-node-meta-item {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rp-item-text > .desc.aside .rp-node-meta-cols .rp-node-meta-item + .rp-node-meta-item::before {
+  content: none;
+}
+.rp-item-text > .desc.aside .rp-node-meta-cols .rp-node-meta-item.proto {
+  text-align: start;
+}
+.rp-item-text > .desc.aside .rp-node-meta-cols :is(.rp-node-meta-item.latency, .rp-node-meta-item.ip) {
+  text-align: end;
+}
+.rp-item-text > .desc.aside .rp-node-meta-cols .rp-node-meta-item.empty {
+  opacity: 0.45;
+}
 .rp-item-text > .desc {
   min-width: 0;
   overflow-wrap: anywhere;

@@ -23,7 +23,7 @@ const choice = (item: SearchItem) => (
     <ItemText i={item}>
       {item.meta ? (
         <Text slot="description" className="desc aside">
-          <NodeMeta meta={item.meta} />
+          <NodeMeta meta={item.meta} columns />
         </Text>
       ) : item.desc ? (
         <Text slot="description" className={cx('desc', item.tone, item.aside && 'aside')}>
