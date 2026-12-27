@@ -1,11 +1,12 @@
 import {expect, it} from 'vitest';
-import type {ApiEvent, Connection, ConnectionList, GroupSummary} from './model';
+import type {ApiEvent, Connection, ConnectionList, GroupSummary, HealthObservation} from './model';
 import {
   addressPort,
   connectionRows,
   eventKindLabels,
   eventKinds,
   eventSummary,
+  ipSupport,
   logLevelLabels,
   logLevels,
   memoryTone,
@@ -169,4 +170,51 @@ it('prefers a warm healthy result for the latency, but the state follows the new
   expect(preferredObservation([warm, probed, {...failed, ip_version: 'ipv6'}])).toBe(warm);
   // A later bare connect to the server endpoint does not replace a measurement through the node.
   expect(preferredObservation([failed, {...probed, measurement: 'tcp_connect', observed_at: at(4)}])).toBe(failed);
+});
+
+const family = (
+  ip_version: 'ipv4' | 'ipv6',
+  state: HealthObservation['state'],
+  observed_at: string,
+  extra: Partial<HealthObservation> = {}
+): HealthObservation => ({
+  transport: 'tcp',
+  purpose: 'data',
+  ip_version,
+  warmth: 'warm',
+  measurement: 'tcp_connect',
+  sample_source: 'probe',
+  state,
+  latency_ms: state === 'healthy' ? 20 : null,
+  moving_avg_ms: null,
+  avg10_ms: null,
+  observed_at,
+  error: null,
+  ...extra
+});
+const at = (minute: number) => `2026-12-04T10:${String(minute).padStart(2, '0')}:00Z`;
+
+it('labels a node IPv4, IPv6 or IPv4/6 from its latest completed data observation per family, and nothing when neither answers', () => {
+  expect(ipSupport(undefined)).toBeUndefined();
+  expect(ipSupport([])).toBeUndefined();
+  expect(ipSupport([family('ipv4', 'healthy', at(0))])).toBe('IPv4');
+  // A pure IPv6 node is labeled IPv6 rather than unknown.
+  expect(ipSupport([family('ipv6', 'healthy', at(0))])).toBe('IPv6');
+  expect(ipSupport([family('ipv4', 'healthy', at(0)), family('ipv6', 'healthy', at(0))])).toBe('IPv4/6');
+  // An unavailable or untested family is not claimed as reachable.
+  expect(ipSupport([family('ipv4', 'healthy', at(0)), family('ipv6', 'unavailable', at(0))])).toBe('IPv4');
+  expect(ipSupport([family('ipv4', 'unavailable', at(0)), family('ipv6', 'healthy', at(0))])).toBe('IPv6');
+  expect(ipSupport([family('ipv4', 'unavailable', at(0)), family('ipv6', 'unavailable', at(0))])).toBeUndefined();
+  expect(ipSupport([family('ipv4', 'unknown', at(0)), family('ipv6', 'unknown', at(0))])).toBeUndefined();
+  expect(ipSupport([family('ipv4', 'healthy', at(0)), family('ipv6', 'unknown', at(0))])).toBe('IPv4');
+  // The newest result decides: a later failure withdraws the family.
+  expect(ipSupport([family('ipv4', 'healthy', at(0)), family('ipv4', 'unavailable', at(1))])).toBeUndefined();
+  expect(ipSupport([family('ipv6', 'healthy', at(0)), family('ipv6', 'unavailable', at(1))])).toBeUndefined();
+  // A UDP data probe counts, as a UDP-only protocol has no TCP probe; a DNS probe does not say how the node dials data.
+  expect(ipSupport([family('ipv6', 'healthy', at(0), {transport: 'udp', measurement: 'quic_handshake'})])).toBe('IPv6');
+  expect(
+    ipSupport([family('ipv4', 'healthy', at(0)), family('ipv6', 'healthy', at(1), {transport: 'udp', purpose: 'dns', measurement: 'dns_round_trip'})])
+  ).toBe('IPv4');
+  // A row the probe could not address measured nothing, so it neither adds nor withdraws a family.
+  expect(ipSupport([family('ipv6', 'healthy', at(0)), family('ipv6', 'unavailable', at(2), {error: 'no_node_address'})])).toBe('IPv6');
 });

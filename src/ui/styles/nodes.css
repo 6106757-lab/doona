@@ -21,6 +21,7 @@ button.rp-node {
 /* The name takes the free space, so a badge sits beside the latency at the end. */
 .rp-node .n {
   flex: 1;
+  min-width: 0;
   font-weight: 700;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -66,19 +67,71 @@ button.rp-node {
 }
 .rp-node .s {
   display: flex;
-  justify-content: space-between;
-  gap: var(--rp-space-2);
+  align-items: center;
+  gap: var(--rp-space-1h);
+  min-width: 0;
   font-size: var(--rp-text-xs);
   line-height: var(--rp-line-caption);
   color: var(--rp-subtle);
-  white-space: pre;
+  white-space: nowrap;
+  overflow: hidden;
+}
+/* The subscription line yields to the fixed protocol and address-family badges and the member's mark. */
+.rp-node-desc {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .rp-node .cur {
   flex: none;
   color: var(--rp-accent-text);
   font-weight: 600;
+}
+/* A node's protocol, latency and address families: compact and on one line at the end of a picker row, or as small
+   badges beside a tile's subscription line. */
+.rp-node-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rp-space-1h);
+  min-width: 0;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.rp-node-meta-item + .rp-node-meta-item::before {
+  content: '·';
+  margin-inline-end: var(--rp-space-1h);
+  color: var(--rp-subtle);
+}
+.rp-node-meta-item.latency.ok {
+  color: var(--rp-positive-text);
+}
+.rp-node-meta-item.latency.warn {
+  color: var(--rp-notice-text);
+}
+.rp-node-meta-item.latency.err {
+  color: var(--rp-negative-text);
+}
+.rp-node .s > .rp-node-meta {
+  flex: none;
+  flex-shrink: 0;
+  margin-inline-start: auto;
+  gap: 3px;
+  white-space: nowrap;
+}
+.rp-node .s > .rp-node-meta + .cur {
+  margin-inline-start: var(--rp-space-1h);
+}
+.rp-node .s .rp-node-meta-item {
+  padding: 0 var(--rp-space-1);
+  border: 1px solid var(--rp-hl-high);
+  border-radius: var(--rp-r-xs);
+  background: var(--rp-hl-low);
+  line-height: 14px;
+}
+.rp-node .s .rp-node-meta-item + .rp-node-meta-item::before {
+  content: none;
 }
 .rp-nodegrid {
   height: 376px;

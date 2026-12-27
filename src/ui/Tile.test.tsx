@@ -1,6 +1,6 @@
 import {expect, it} from 'vitest';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {ValueTile} from './Tile';
+import {NodeTile, ValueTile} from './Tile';
 
 const body = (inner: string) => `<div class="rp-tile-body" data-pack="tile">${inner}</div>`;
 
@@ -21,4 +21,20 @@ it('places the sparkline’s facts after it, and only with it', () => {
 it('shows its children alone until the value is known', () => {
   expect(renderToStaticMarkup(<ValueTile value="4%">Loading</ValueTile>)).toBe(body('Loading'));
   expect(renderToStaticMarkup(<ValueTile value="4%">{false}</ValueTile>)).toBe(body('<span class="rp-tile-val">4%</span>'));
+});
+
+it('keeps a node tile compact while showing its protocol, IP families and member mark', () => {
+  const markup = renderToStaticMarkup(
+    <NodeTile name="hk-01" nodeName status={{text: '84 ms', tone: 'ok'}} description="harbor" protocol="vless" ip="IPv4/6" mark="TCP" />
+  );
+  expect(markup).toContain('rp-node-desc');
+  expect(markup).toContain('>harbor</span>');
+  expect(markup).toContain('rp-node-meta');
+  expect(markup).toContain('rp-node-meta-item proto">vless');
+  expect(markup).toContain('rp-node-meta-item ip">IPv4/6');
+  expect(markup).toContain('class="cur">TCP</span>');
+  expect(markup).toContain('class="ms ok">84 ms</span>');
+  // A group member has neither protocol nor family and leaves the summary out.
+  const group = renderToStaticMarkup(<NodeTile name="auto" nodeName={false} status={{text: '', badge: 'Group'}} description=" " />);
+  expect(group).not.toContain('rp-node-meta');
 });

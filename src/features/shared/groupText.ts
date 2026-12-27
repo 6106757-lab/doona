@@ -1,14 +1,15 @@
-import type {ConfigSource, Group, HealthObservation} from '../../api/model';
+import type {ConfigSource, Group, HealthObservation, Node, Provider} from '../../api/model';
 import {isWritableName, nestedIn, readGroupEntries, type GroupEntry} from '../../dae/groups';
 import {unquote} from '../../dae/text';
-import {builtinOutboundNames} from '../../dae/vocab';
+import {builtinOutboundNames, isBuiltinOutbound} from '../../dae/vocab';
 import {formatLatency} from '../../i18n/format';
 import type {Key, Translator} from '../../i18n';
 import {latencyTone, type NodeStatus} from '../../ui/ui';
 import type {SearchItem, SearchSection} from '../../ui/SearchSelect';
+import type {NodeMetaData} from '../../ui/NodeMeta';
 import {manualPolicy} from './policyText';
 import {errorText} from '../../api/error';
-import {healthMillis} from '../../api/selectors';
+import {healthMillis, ipSupport, preferredObservation, type IpSupport} from '../../api/selectors';
 export const groupConfigLabels = {
   default_member_id: 'policy.cfg.defaultMember',
   final_outbound: 'policy.cfg.finalOutbound',
@@ -34,9 +35,20 @@ export const routeValue = (written: string | null) => (written === null ? null :
 // A changed name must be one the file can hold; one read from the file is written back as it was.
 export const routeWritable = (value: string | null, written: string | null) => value === null || value === routeValue(written) || isWritableName(value);
 
-// What a final outbound can name, from what the page already reads: every group, every node with its latency, and
-// the groups each declared group points at through `group(...)` filters and its own `final`.
-export type OutboundCatalogue = {groups: string[]; nodes: Array<{name: string; tcp?: number; alive?: boolean}>; links: ReadonlyMap<string, string[]>};
+// What a final outbound can name, from what the page already reads: every group, every node with its latency, protocol,
+// address families and provider source, and the groups each declared group points at through `group(...)` filters and
+// its own `final`.
+export type OutboundNode = {
+  name: string;
+  tcp?: number;
+  alive?: boolean;
+  protocol?: string | null;
+  ip?: IpSupport;
+  sourceId?: string;
+  sourceTitle?: string;
+  builtin?: boolean;
+};
+export type OutboundCatalogue = {groups: string[]; nodes: OutboundNode[]; links: ReadonlyMap<string, string[]>};
 export function outboundLinks(owners: ReadonlyMap<string, GroupOwner>): Map<string, string[]> {
   const links = new Map<string, string[]>();
   for (const [name, owner] of owners) {
@@ -88,45 +100,132 @@ function firstOfEach<T>(items: T[], name: (item: T) => string, taken = new Set<s
   });
 }
 const nodeTone = (node: {tcp?: number; alive?: boolean}) => (node.alive === false ? 'err' : node.tcp === undefined ? undefined : latencyTone(node.tcp));
+
+// The source a node belongs to for a picker's sections: its built-in outbound, its provider, or unattributed.
+export type NodeSource = {sourceId: string; sourceTitle: string; builtin?: boolean};
+export function nodeSourceOf(node: Pick<Node, 'provider_id' | 'protocol' | 'subscription_tag'>, providers: readonly Provider[], t: Translator): NodeSource {
+  if (!node.provider_id && isBuiltinOutbound(node.protocol)) return {sourceId: 'builtin', sourceTitle: t('policy.pickBuiltin'), builtin: true};
+  const provider = node.provider_id ? providers.find(item => item.id === node.provider_id) : undefined;
+  if (provider) return {sourceId: provider.id, sourceTitle: provider.name};
+  if (node.provider_id) return {sourceId: node.provider_id, sourceTitle: node.subscription_tag ?? node.provider_id};
+  return {sourceId: 'unattributed', sourceTitle: t('nodes.kind.unattributed')};
+}
+// A node row's compact summary, as the group's tile and every node picker show it.
+export function nodeMeta(node: Pick<Node, 'protocol' | 'health'>, t: Translator): NodeMetaData {
+  const status = healthStatus(preferredObservation(node.health), t);
+  return {protocol: node.protocol, latency: status.text, tone: status.tone, ip: ipSupport(node.health)};
+}
+export type Sourced = {sourceId?: string; sourceTitle?: string; builtin?: boolean};
+export type SourceGroup<T> = {id: string; title: string; items: T[]};
+// Group picker rows by where they come from, keeping the order they arrived in: built-ins first, then each provider's
+// section, then unattributed nodes last.
+export function groupBySource<T extends Sourced>(items: readonly T[], t: Translator): SourceGroup<T>[] {
+  const groups = new Map<string, SourceGroup<T>>();
+  for (const item of items) {
+    const id = item.builtin ? 'builtin' : (item.sourceId ?? 'unattributed');
+    const title = item.builtin ? t('policy.pickBuiltin') : (item.sourceTitle ?? t('nodes.kind.unattributed'));
+    const group = groups.get(id);
+    if (group) group.items.push(item);
+    else groups.set(id, {id, title, items: [item]});
+  }
+  const rank = (id: string) => (id === 'builtin' ? 0 : id === 'unattributed' ? 2 : 1);
+  return [...groups.values()].sort((a, b) => rank(a.id) - rank(b.id));
+}
+export function nodeGroupTitle(group: Pick<SourceGroup<unknown>, 'id' | 'title'>, t: Translator): string {
+  if (group.id === 'builtin') return t('policy.pickBuiltin');
+  if (group.id === 'unattributed') return t('nodes.kind.unattributed');
+  return t('policy.pickNodesFrom', {name: group.title});
+}
+
 // The final outbound's choices in sections: None, then direct and block, the groups that close no cycle, and the nodes
-// with their latency as the node menus show it. `held`: the values the dialog opened with and holds now.
+// with their protocol, latency and address families, grouped by the subscription or provider they come from.
+// `held`: the values the dialog opened with and holds now.
 export function finalSections(name: string, catalogue: OutboundCatalogue, held: Array<string | null>, t: Translator): SearchSection[] {
   const excluded = finalExcluded(name, catalogue.links);
   const taken = new Set([...builtinOutboundNames, ...catalogue.groups]);
   const builtin = builtinOutboundNames.map(value => ({id: routeChoiceId(value), label: value}));
   const groups = catalogue.groups.filter(group => !excluded.has(group)).map(group => ({id: routeChoiceId(group), label: group}));
-  const nodes = firstOfEach(catalogue.nodes, node => node.name, taken).map(node => ({
-    id: routeChoiceId(node.name),
-    label: node.name,
-    nodeName: true,
-    desc: node.alive === false ? t('ui.unavailable') : node.tcp === undefined ? '—' : formatLatency(node.tcp, t),
-    tone: nodeTone(node)
+  const nodeChoice = (node: OutboundNode): SearchItem => {
+    const latency = node.alive === false ? t('ui.unavailable') : node.tcp === undefined ? '—' : formatLatency(node.tcp, t);
+    return {
+      id: routeChoiceId(node.name),
+      label: node.name,
+      nodeName: true,
+      meta: {protocol: node.protocol, latency, tone: nodeTone(node), ip: node.ip},
+      keywords: [node.protocol, latency, node.ip].filter(Boolean).join(' ')
+    };
+  };
+  const nodeSections = groupBySource(
+    firstOfEach(catalogue.nodes, node => node.name, taken),
+    t
+  ).map(group => ({
+    id: `nodes-${group.id}`,
+    title: nodeGroupTitle(group, t),
+    items: group.items.map(nodeChoice)
   }));
-  const all = [...builtin, ...groups, ...nodes];
+  const all = [...builtin, ...groups, ...nodeSections.flatMap(section => section.items)];
   return [
     noneFirst(all, held, t),
     {id: 'builtin', title: t('policy.pickBuiltin'), items: builtin},
     {id: 'groups', title: t('policy.pickGroups'), items: groups},
-    {id: 'nodes', title: t('policy.pickNodes'), items: nodes}
+    ...nodeSections
   ].filter(section => section.items.length);
 }
-// The default member's choices: None, then the group's direct members with the status their tiles show.
+// The default member's choices: None, then the group's direct groups and its nodes, each in its own section, with the
+// nodes grouped by provider and carrying the status their tiles show.
 export function memberSections(
-  members: Array<{name: string; nodeName?: boolean; status: NodeStatus}>,
+  members: Array<{
+    name: string;
+    nodeName?: boolean;
+    status: NodeStatus;
+    protocol?: string | null;
+    ip?: IpSupport;
+    sourceId?: string;
+    sourceTitle?: string;
+    builtin?: boolean;
+  }>,
   held: Array<string | null>,
   t: Translator
 ): SearchSection[] {
-  const items = firstOfEach(members, member => member.name).map(member => ({
+  const groups = firstOfEach(
+    members.filter(member => !member.nodeName),
+    member => member.name
+  ).map(member => ({
     id: routeChoiceId(member.name),
     label: member.name,
-    nodeName: member.nodeName,
+    nodeName: false,
     desc:
       member.status.badge && member.status.text
         ? t('ui.valuePair', {label: member.status.badge, value: member.status.text})
         : member.status.text || member.status.badge,
     tone: member.status.tone
   }));
-  return [noneFirst(items, held, t), {id: 'members', title: t('policy.pickMembers'), items}].filter(section => section.items.length);
+  const nodeChoice = (member: (typeof members)[number]): SearchItem => {
+    const latency =
+      member.status.badge && member.status.text
+        ? t('ui.valuePair', {label: member.status.badge, value: member.status.text})
+        : member.status.text || member.status.badge;
+    return {
+      id: routeChoiceId(member.name),
+      label: member.name,
+      nodeName: true,
+      meta: {protocol: member.protocol, latency, tone: member.status.tone, ip: member.ip},
+      keywords: [member.protocol, latency, member.ip].filter(Boolean).join(' ')
+    };
+  };
+  const nodes = firstOfEach(
+    members.filter(member => member.nodeName),
+    member => member.name
+  );
+  const nodeSections = groupBySource(nodes, t).map(group => ({
+    id: `members-${group.id}`,
+    title: nodeGroupTitle(group, t),
+    items: group.items.map(nodeChoice)
+  }));
+  const all = [...groups, ...nodeSections.flatMap(section => section.items)];
+  return [noneFirst(all, held, t), ...(groups.length ? [{id: 'groups', title: t('policy.pickGroups'), items: groups}] : []), ...nodeSections].filter(
+    section => section.items.length
+  );
 }
 
 export function healthStatus(health: Pick<HealthObservation, 'state' | 'latency_ms'> | undefined, t: Translator): NodeStatus {

@@ -509,7 +509,17 @@ it('keeps a final outbound from naming its group or any group that leads back to
   expect([...finalExcluded('solo', links)]).toEqual(['solo']);
   const sections = finalSections(
     'hk',
-    {groups: ['hk', 'relay', 'proxy', 'jp', 'solo'], nodes: [{name: 'a', tcp: 42}, {name: 'b', alive: false}, {name: 'c'}, {name: 'jp'}, {name: 'a'}], links},
+    {
+      groups: ['hk', 'relay', 'proxy', 'jp', 'solo'],
+      nodes: [
+        {name: 'a', tcp: 42, protocol: 'vless', ip: 'IPv4/6', sourceId: 'harbor', sourceTitle: 'harbor'},
+        {name: 'b', alive: false, protocol: 'trojan', sourceId: 'harbor', sourceTitle: 'harbor'},
+        {name: 'c', protocol: 'shadowsocks', sourceId: 'inline', sourceTitle: 'config.dae'},
+        {name: 'jp', sourceId: 'harbor', sourceTitle: 'harbor'},
+        {name: 'a', sourceId: 'harbor', sourceTitle: 'harbor'}
+      ],
+      links
+    },
     ['relay', 'gone'],
     t
   );
@@ -517,24 +527,30 @@ it('keeps a final outbound from naming its group or any group that leads back to
     [undefined, [null, 'relay', 'gone']],
     ['Built-in', ['direct', 'block']],
     ['Groups', ['jp', 'solo']],
-    ['Nodes', ['a', 'b', 'c']]
+    ['Nodes from harbor', ['a', 'b']],
+    ['Nodes from config.dae', ['c']]
   ]);
-  expect(sections[3].items.map(item => [item.desc, item.tone])).toEqual([
-    ['42 ms', 'ok'],
-    [t('ui.unavailable'), 'err'],
-    ['—', undefined]
+  expect(sections[3].items.map(item => item.meta)).toEqual([
+    {protocol: 'vless', latency: '42 ms', tone: 'ok', ip: 'IPv4/6'},
+    {protocol: 'trojan', latency: t('ui.unavailable'), tone: 'err', ip: undefined}
   ]);
+  expect(sections[4].items[0].meta).toMatchObject({protocol: 'shadowsocks', latency: '—'});
+  // A node's protocol and family are searchable too.
+  expect(sections[3].items[0].keywords).toContain('vless');
+  expect(sections[3].items[0].keywords).toContain('IPv4/6');
 });
 
 it('offers the direct members as default members, and only the fields the group can change', () => {
   const {groups} = nodeFixtures(0, true);
   const members = memberViews(memberHealth(groups[0], new Map()), t);
-  const [none, list] = memberSections(members, [null, null], t);
-  expect(none.items.map(item => item.label)).toEqual(['None']);
-  expect(list.title).toBe('Members');
-  expect(list.items.map(item => item.label)).toEqual(members.map(member => member.name));
-  expect(list.items.map(item => item.nodeName)).toEqual(members.map(member => member.nodeName));
-  expect(list.items.find(item => item.label === 'jp-01')).toMatchObject({desc: t('ui.unavailable'), tone: 'err'});
+  const sections = memberSections(members, [null, null], t);
+  expect(sections[0].items.map(item => item.label)).toEqual(['None']);
+  const listed = sections.slice(1).flatMap(section => section.items);
+  const groupSection = sections.find(section => section.title === 'Groups');
+  expect(groupSection?.items.map(item => item.nodeName)).toEqual(members.filter(member => !member.nodeName).map(() => false));
+  expect(listed.map(item => item.label)).toEqual(members.map(member => member.name));
+  expect(listed.map(item => item.nodeName)).toEqual(members.map(member => member.nodeName));
+  expect(listed.find(item => item.label === 'jp-01')).toMatchObject({meta: {latency: t('ui.unavailable'), tone: 'err'}});
   expect(routeFields(undefined, null)).toEqual([]);
   expect(routeFields({...groups[0], capabilities: {...groups[0].capabilities, mutable_config: ['final_outbound']}}, null)).toEqual(['final_outbound']);
 });

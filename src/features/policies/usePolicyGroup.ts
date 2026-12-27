@@ -19,6 +19,8 @@ import {foldFamilies} from '../../api/selectors';
 import {selectMember} from '../shared/selectMember';
 import {featureLink} from '../shared/limitHint';
 import {readFold, saveFold} from './folds';
+const noNodes: Node[] = [];
+const noProviders: Provider[] = [];
 export type PolicyGroupInput = {
   nodes?: Node[];
   providers?: Provider[];
@@ -75,7 +77,13 @@ export function usePolicyGroup(input: PolicyGroupInput) {
     if (behind) refetch();
   }, [behind, selection, refetch]);
   const {memberSources} = input;
-  const members = useMemo(() => memberViews(memberHealth(g, health), t, memberSources), [g, health, t, memberSources]);
+  const nodeList = input.nodes ?? noNodes;
+  const providerList = input.providers ?? noProviders;
+  const nodeById = useMemo(() => new Map(nodeList.map(node => [node.id, node])), [nodeList]);
+  const members = useMemo(
+    () => memberViews(memberHealth(g, health), t, memberSources, {nodes: nodeById, providers: providerList}),
+    [g, health, t, memberSources, nodeById, providerList]
+  );
   const card = g ? policyCardView(g, members, control.network, t, outbounds) : null;
   // The fold the reader left the group in. Pinning opens members once and each new visit from a link opens them again,
   // neither of which is remembered.

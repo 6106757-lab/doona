@@ -1,7 +1,18 @@
 import {useId} from 'react';
 import {Checkbox} from './Checkbox';
+import type {NodeMetaData} from './NodeMeta';
 
-export type CheckboxChoice = {id: string; label: string; description?: string; isDisabled?: boolean; nodeName?: boolean};
+export type CheckboxChoice = {
+  id: string;
+  label: string;
+  description?: string;
+  isDisabled?: boolean;
+  nodeName?: boolean;
+  // More text the picker's filter matches besides the label, such as a node's protocol.
+  keywords?: string;
+  // A node's compact summary, shown at the row's end on the same line.
+  meta?: NodeMetaData;
+};
 export function CheckboxSet({
   label,
   hideLabel = false,

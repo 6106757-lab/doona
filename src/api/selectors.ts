@@ -98,6 +98,30 @@ export function foldFamilies<T extends Pick<HealthObservation, 'state' | 'latenc
 }
 export const preferredHealth = (node: Node) => preferredObservation(node.health);
 
+// What a node's address families reach, from its latest completed data observation per family: both healthy is dual
+// stack, one healthy is that family alone, and neither (or only untested or unresolved rows) says nothing. UDP data
+// probes count too, since a UDP-only protocol answers over no TCP probe.
+export type IpSupport = 'IPv4' | 'IPv6' | 'IPv4/6';
+export function ipSupport(health: readonly HealthObservation[] | undefined): IpSupport | undefined {
+  if (!health?.length) return undefined;
+  const latest = new Map<HealthObservation['ip_version'], HealthObservation>();
+  for (const h of health) {
+    if (h.purpose === 'dns' || !measured(h)) continue;
+    if (h.state !== 'healthy' && h.state !== 'unavailable') continue;
+    const kept = latest.get(h.ip_version);
+    if (!kept) {
+      latest.set(h.ip_version, h);
+      continue;
+    }
+    const diff = Date.parse(h.observed_at) - Date.parse(kept.observed_at);
+    // At the same instant a healthy row is the family's result; otherwise the newest result counts.
+    if (diff > 0 || (diff === 0 && h.state === 'healthy' && kept.state !== 'healthy')) latest.set(h.ip_version, h);
+  }
+  const ipv4 = latest.get('ipv4')?.state === 'healthy';
+  const ipv6 = latest.get('ipv6')?.state === 'healthy';
+  return ipv4 && ipv6 ? 'IPv4/6' : ipv4 ? 'IPv4' : ipv6 ? 'IPv6' : undefined;
+}
+
 // A node's latest result per probe kind: DNS for a DNS probe, UDP for a UDP data probe, and HTTP or TCP for a TCP data
 // probe by its measurement. Keep the latest per family, rank by warmth and measurement, then fold IPv4 and IPv6.
 type ProbeKind = 'TCP' | 'HTTP' | 'UDP' | 'DNS';

@@ -1,18 +1,21 @@
-import {Button, Dialog, DialogTrigger, ListBox, ListBoxItem, Popover} from 'react-aria-components';
+import {Button, Dialog, DialogTrigger, Header, ListBox, ListBoxItem, ListBoxSection, Popover, Text} from 'react-aria-components';
 import {useId, useState, type ReactNode} from 'react';
 import {SearchList} from './SearchList';
 import {Check} from './Check';
 import {ItemText} from './ItemText';
+import {NodeMeta} from './NodeMeta';
 import ChevronDown from './icons/ChevronDown';
 import type {CheckboxChoice} from './CheckboxSet';
 import {useControlSize, type ControlSize} from './controlSize';
 import {usePopoverBoundary} from './hooks';
 
+export type CheckboxSection = {id: string; title?: string; items: CheckboxChoice[]};
 export function SearchMultiSelect({
   label,
   searchLabel,
   summary,
-  items,
+  items = [],
+  sections,
   value,
   onChange,
   isDisabled,
@@ -23,7 +26,8 @@ export function SearchMultiSelect({
   label: string;
   searchLabel: string;
   summary: string;
-  items: CheckboxChoice[];
+  items?: CheckboxChoice[];
+  sections?: CheckboxSection[];
   value: string[];
   onChange: (value: string[]) => void;
   isDisabled?: boolean;
@@ -37,6 +41,23 @@ export function SearchMultiSelect({
   const helpId = useId();
   const controlSize = useControlSize(size);
   const boundary = usePopoverBoundary();
+  const all = sections ? sections.flatMap(section => section.items) : items;
+  const option = (item: CheckboxChoice) => (
+    <ListBoxItem key={item.id} id={item.id} textValue={item.keywords ? `${item.label} ${item.keywords}` : item.label} className="rp-item">
+      <Check />
+      <ItemText i={{id: item.id, label: item.label, nodeName: item.nodeName}}>
+        {item.meta ? (
+          <Text slot="description" className="desc aside">
+            <NodeMeta meta={item.meta} />
+          </Text>
+        ) : item.description ? (
+          <Text slot="description" className="desc">
+            {item.description}
+          </Text>
+        ) : undefined}
+      </ItemText>
+    </ListBoxItem>
+  );
   return (
     <div className="rp-field">
       <span id={heading} className="lbl">
@@ -76,15 +97,21 @@ export function SearchMultiSelect({
                 selectionMode="multiple"
                 selectionBehavior="toggle"
                 selectedKeys={value}
-                disabledKeys={items.filter(item => item.isDisabled).map(item => item.id)}
-                onSelectionChange={keys => onChange(keys === 'all' ? items.filter(item => !item.isDisabled).map(item => item.id) : [...keys].map(String))}
+                disabledKeys={all.filter(item => item.isDisabled).map(item => item.id)}
+                onSelectionChange={keys => onChange(keys === 'all' ? all.filter(item => !item.isDisabled).map(item => item.id) : [...keys].map(String))}
               >
-                {items.map(item => (
-                  <ListBoxItem key={item.id} id={item.id} textValue={item.label} className="rp-item">
-                    <Check />
-                    <ItemText i={item} />
-                  </ListBoxItem>
-                ))}
+                {sections
+                  ? sections.map(section =>
+                      section.title ? (
+                        <ListBoxSection key={section.id} id={section.id}>
+                          <Header className="rp-sec-h">{section.title}</Header>
+                          {section.items.map(option)}
+                        </ListBoxSection>
+                      ) : (
+                        section.items.map(option)
+                      )
+                    )
+                  : items.map(option)}
               </ListBox>
             </SearchList>
           </Dialog>

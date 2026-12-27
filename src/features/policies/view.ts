@@ -1,9 +1,9 @@
-import {groupConfigLabels, healthStatus, type OutboundCatalogue} from '../shared/groupText';
+import {groupConfigLabels, healthStatus, nodeSourceOf, type OutboundCatalogue} from '../shared/groupText';
 import {compareNames} from '../../i18n/format';
 import {enumLabel} from '../../i18n/enum';
 import type {Group, HealthObservation, JsonPatch, Node, ProbeResult, Provider} from '../../api/model';
 import type {Key} from '../../i18n';
-import {compareLatency, foldFamilies, healthMillis, safeHttpUrl, type MessageRef} from '../../api/selectors';
+import {compareLatency, foldFamilies, healthMillis, ipSupport, safeHttpUrl, type IpSupport, type MessageRef} from '../../api/selectors';
 import {groupPolicyText} from '../shared/policyText';
 import {formatList, formatNumber, type Lang, type Translator} from '../../i18n';
 import type {Help, NodeStatus, KvItem} from '../../ui/ui';
@@ -141,6 +141,12 @@ export type MemberView = {
   description: string;
   // The subscription a node member comes from, as the nodes page names it.
   source?: string;
+  // The node's protocol and the address families it reaches, and the provider its picker section groups it under.
+  protocol?: string | null;
+  ip?: IpSupport;
+  sourceId?: string;
+  sourceTitle?: string;
+  builtin?: boolean;
   region: string;
 };
 // The subscription each node comes from, by node id, named as the nodes page names it; other nodes are left out.
@@ -155,14 +161,19 @@ function memberStatus(member: {kind: string; health?: HealthObservation}, t: Tra
   if (member.kind === 'group') return {...(member.health ? healthStatus(member.health, t) : {text: ''}), badge: t('ui.group')};
   return healthStatus(member.health, t);
 }
-// `sources` maps a node's id to the subscription it comes from, which tells same-named nodes apart.
+// `sources` maps a node's id to the subscription it comes from, which tells same-named nodes apart. `context.nodes`
+// and `context.providers` add each node's protocol, address families and picker section.
 export function memberViews(
   members: Array<Group['members'][number] & {health?: HealthObservation}>,
   t: Translator,
-  sources?: ReadonlyMap<string, string>
+  sources?: ReadonlyMap<string, string>,
+  context?: {nodes?: ReadonlyMap<string, Node>; providers?: readonly Provider[]}
 ): MemberView[] {
   return members.map(member => {
     const source = member.kind === 'node' ? sources?.get(member.id) : undefined;
+    const node = member.kind === 'node' ? context?.nodes?.get(member.id) : undefined;
+    const ip = node ? ipSupport(node.health) : ipSupport(member.health ? [member.health] : undefined);
+    const origin = node ? nodeSourceOf(node, context?.providers ?? [], t) : undefined;
     // Only an observation other than the usual TCP on the data path says how it was made.
     const via =
       member.health && (member.health.transport !== 'tcp' || member.health.purpose !== 'data')
@@ -181,6 +192,9 @@ export function memberViews(
       status: memberStatus(member, t),
       description: [source, via].filter(Boolean).join(t('ui.separator')) || ' ',
       source,
+      ...(node ? {protocol: node.protocol} : {}),
+      ...(ip ? {ip} : {}),
+      ...(origin ?? {}),
       region: regionOf(member.name) ?? '?'
     };
   });

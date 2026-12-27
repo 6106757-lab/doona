@@ -96,6 +96,7 @@ export function NodeTable({model: m}: {model: NodeTableView}) {
           ]
         : []),
       {id: 'protocol', label: t('ui.protocol'), minWidth: 144, grow: 0, drop: 2, sortable: true, render: row => row.protocol},
+      {id: 'ipSupport', label: t('nodes.ipSupport'), minWidth: 96, grow: 0, drop: 3, render: row => row.ipSupport},
       {
         id: 'latency',
         label: t('act.latency'),
@@ -173,6 +174,7 @@ export function NodeTable({model: m}: {model: NodeTableView}) {
                   items={[
                     [t('nodes.provider'), row.source],
                     [t('ui.protocol'), row.protocol],
+                    [t('nodes.ipSupport'), row.ipSupport],
                     [t('act.latency'), row.latency]
                   ]}
                 />

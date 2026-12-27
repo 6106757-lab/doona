@@ -206,7 +206,12 @@ it('projects node protocol, membership, measured zero and unavailable health', (
   expect(view.groups).toContain('Proxy');
   expect(view.groups).toContain('unknown');
   expect(view.latency).toBe('0 ms');
+  expect(view.ipSupport).toBe('IPv4');
+  expect(nodeRowView(node('v6', {health: [{...sample, ip_version: 'ipv6'}]}), new Map(), 'en', t).ipSupport).toBe('IPv6');
+  expect(nodeRowView(node('dual', {health: [{...sample}, {...sample, ip_version: 'ipv6'}]}), new Map(), 'en', t).ipSupport).toBe('IPv4/6');
+  expect(nodeRowView(node('untested', {health: []}), new Map(), 'en', t).ipSupport).toBe('—');
   expect(nodeRowView(node('down', {health: [{...sample, state: 'unavailable'}]}), new Map(), 'en', t).latency).toBe(t('ui.unavailable'));
+  expect(nodeRowView(node('down', {health: [{...sample, state: 'unavailable'}]}), new Map(), 'en', t).ipSupport).toBe('—');
 });
 
 const probe = (overrides: Partial<Node['health'][number]>): Node['health'][number] => ({

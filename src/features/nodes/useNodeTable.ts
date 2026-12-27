@@ -251,6 +251,7 @@ export type NodeTableView = {
     name: string;
     source: string;
     protocol: string;
+    ipSupport: string;
     latency: string;
     latencyClass: string;
     groups: string;

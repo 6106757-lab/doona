@@ -49,6 +49,8 @@ it('treats node polls that change only unseen observation fields as the same hea
   ]);
   expect(sameHealth(a, new Map([...a, ['x', {...base, observed_at: '2030-01-01T00:00:00Z'}]]))).toBe(true);
   expect(sameHealth(a, new Map([...a, ['x', {...base, latency_ms: (base.latency_ms ?? 0) + 1}]]))).toBe(false);
+  // A family change shows on the card's IPv4/IPv6 badge, so it must not be folded away as unchanged.
+  expect(sameHealth(a, new Map([...a, ['x', {...base, ip_version: base.ip_version === 'ipv4' ? 'ipv6' : 'ipv4'}]]))).toBe(false);
   expect(sameHealth(a, new Map([['x', base]]))).toBe(false);
   expect(sameHealth(a, new Map([...a, ['y', base]]))).toBe(false);
 });

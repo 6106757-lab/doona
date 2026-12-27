@@ -5,12 +5,13 @@ import {Check} from './Check';
 import {cx} from './cx';
 import {usePopoverBoundary} from './hooks';
 import {ItemLabel, ItemText, type Item} from './ItemText';
+import {NodeMeta, type NodeMetaData} from './NodeMeta';
 import {SearchList} from './SearchList';
 import {useControlSize, type ControlSize} from './controlSize';
 
 // A choice whose description is a latency or a state, coloured by its tone as the node menus colour theirs.
 // `keywords`: more text the filter matches besides the label, such as the rule a position is placed before.
-export type SearchItem = Item & {tone?: 'ok' | 'warn' | 'err'; keywords?: string};
+export type SearchItem = Item & {tone?: 'ok' | 'warn' | 'err'; keywords?: string; meta?: NodeMetaData};
 // A section without a title lists its items without a heading, such as a leading None.
 export type SearchSection = {id: string; title?: string; items: SearchItem[]};
 
@@ -20,11 +21,15 @@ const choice = (item: SearchItem) => (
   <ListBoxItem key={item.id} id={item.id} className="rp-item" textValue={item.keywords ? `${item.label} ${item.keywords}` : item.label}>
     <Check />
     <ItemText i={item}>
-      {item.desc && (
-        <Text slot="description" className={cx('desc', item.tone)}>
+      {item.meta ? (
+        <Text slot="description" className="desc aside">
+          <NodeMeta meta={item.meta} />
+        </Text>
+      ) : item.desc ? (
+        <Text slot="description" className={cx('desc', item.tone, item.aside && 'aside')}>
           {item.desc}
         </Text>
-      )}
+      ) : undefined}
     </ItemText>
   </ListBoxItem>
 );

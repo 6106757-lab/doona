@@ -4,6 +4,7 @@ import {enumLabel} from '../../i18n/enum';
 import {
   compareLatency,
   healthMillis,
+  ipSupport,
   memoryTone,
   nodeOwner,
   preferredHealth,
@@ -56,6 +57,7 @@ export function nodeRowView(node: Node, names: OutboundNames, lang: Lang, t: Tra
     id: node.id,
     name: node.name,
     protocol: transport ? t('ui.aside', {text: protocol, note: streamTransportLabels.get(transport) ?? transport}) : protocol,
+    ipSupport: ipSupport(node.health) ?? '—',
     latency: latency.value,
     latencyClass: latency.tone,
     groups: node.group_ids.length

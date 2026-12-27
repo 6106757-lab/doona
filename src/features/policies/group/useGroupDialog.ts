@@ -32,20 +32,25 @@ import {href} from '../../../shell/route';
 import {unquote} from '../../../dae/text';
 import type {MainSourceEdit} from '../../../store/mainSource';
 import {editProblem, editToast} from '../../shared/pending';
-import type {ConfigSource, Group, Node} from '../../../api/model';
+import type {ConfigSource, Group, Node, Provider} from '../../../api/model';
 import {toast, type Problem} from '../../../ui/ui';
 import {useDialogSession, useDraftGuard} from '../../../shell/draft';
 import {LocalError, noticeText} from '../../../api/error';
 import {groupEditSafe, groupNameError, manualPolicy} from '../../shared/policyText';
 import {newGroupPolicies} from '../../../dae/vocab';
 import type {SearchSection} from '../../../ui/SearchSelect';
+import type {CheckboxSection} from '../../../ui/SearchMultiSelect';
 import type {CheckboxChoice} from '../../../ui/CheckboxSet';
 import {
   editBlocked,
   finalSections,
   finalExcluded,
+  groupBySource,
   groupConfigLabels,
   memberSections,
+  nodeGroupTitle,
+  nodeMeta,
+  nodeSourceOf,
   routeChoiceId,
   routeChoiceValue,
   routeFields,
@@ -119,6 +124,7 @@ export type GroupDialogView = {
   }>;
   includes: {
     choices: Record<IncludeKind, CheckboxChoice[]>;
+    nodeSections: CheckboxSection[];
     nodeSummary: string;
     groupSummary: string;
     selected: Record<IncludeKind, string[]>;
@@ -160,6 +166,7 @@ export type PolicyDeclaration = {owner: GroupOwner | undefined; complete: boolea
 // and every outbound a final can name.
 type RouteContext = {g: Group | undefined; members: Parameters<typeof memberSections>[0]; outbounds: OutboundCatalogue};
 const noNodes: Node[] = [];
+const noProviders: Provider[] = [];
 const noFilters: string[] = [];
 const routeHelp = {
   default_member_id: 'policy.defaultMemberHelp',
@@ -227,16 +234,41 @@ export function useGroupDialog(input: Input): GroupDialogView {
     node: selectedIncludes(quickFilters, 'node'),
     group: selectedIncludes(quickFilters, 'group')
   };
-  const choices = useMemo(
-    () => includeChoices(filters, nodes, providers.data?.providers ?? [], lang, declaredTags),
-    [filters, nodes, providers.data, lang, declaredTags]
-  );
+  const providerList = providers.data?.providers ?? noProviders;
+  const choices = useMemo(() => includeChoices(filters, nodes, providerList, lang, declaredTags), [filters, nodes, providerList, lang, declaredTags]);
+  const nodeByName = useMemo(() => {
+    const map = new Map<string, Node>();
+    for (const node of nodes) if (!map.has(node.name)) map.set(node.name, node);
+    return map;
+  }, [nodes]);
+  const nodeSections = useMemo<CheckboxSection[]>(() => {
+    const entries = choices.node.map(choice => {
+      const node = nodeByName.get(choice.id);
+      const source = node ? nodeSourceOf(node, providerList, t) : {sourceId: 'unattributed', sourceTitle: t('nodes.kind.unattributed')};
+      return {choice, node, ...source};
+    });
+    return groupBySource(entries, t).map(group => ({
+      id: `nodes-${group.id}`,
+      title: nodeGroupTitle(group, t),
+      items: group.items.map(({choice, node}) => {
+        const meta = node ? nodeMeta(node, t) : undefined;
+        return {
+          id: choice.id,
+          label: choice.label,
+          nodeName: true,
+          isDisabled: choice.disabled,
+          ...(meta ? {meta} : {}),
+          keywords: meta ? [meta.protocol, meta.ip].filter(Boolean).join(' ') : undefined
+        };
+      })
+    }));
+  }, [choices.node, nodeByName, providerList, t]);
   const routes: RouteField[] = creating
     ? manualPolicy(draft?.policy ?? null)
       ? ['default_member_id', 'final_outbound', 'detour']
       : ['final_outbound', 'detour']
     : routeFields(context.g, draft?.policy ?? null);
-  const members = draft && manualPolicy(draft.policy) ? draftMembers(filters, nodes, t) : creating ? [] : context.members;
+  const members = draft && manualPolicy(draft.policy) ? draftMembers(filters, nodes, t, providerList) : creating ? [] : context.members;
   const groupName = creating ? (draft?.name.trim() ?? '') : (draft?.name ?? '');
   const excluded = finalExcluded(groupName, context.outbounds.links);
   const [tried, setTried] = useState(false);
@@ -415,6 +447,7 @@ export function useGroupDialog(input: Input): GroupDialogView {
           isDisabled: excluded.has(name) || !isWritableName(name) || /[|,]/.test(name)
         }))
       },
+      nodeSections,
       groupSummary: selected.group.length ? t('group.selected', {n: selected.group.length}) : t('ui.none'),
       nodeSummary: selected.node.length ? t('group.selected', {n: selected.node.length}) : t('ui.none'),
       selected,

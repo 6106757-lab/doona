@@ -1,7 +1,8 @@
 import {expect, it} from 'vitest';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {ListBox, ListBoxItem} from 'react-aria-components';
+import {ListBox, ListBoxItem, Text} from 'react-aria-components';
 import {ItemText} from './ItemText';
+import {NodeMeta} from './NodeMeta';
 
 // The option is named by its label alone; the description is announced as the description, not twice.
 it('names an option with a description by its label slot', () => {
@@ -18,4 +19,24 @@ it('names an option with a description by its label slot', () => {
   expect(markup).toMatch(new RegExp(`id="${labelled}"[^>]*><span class="rp-il">.*Alpha.*</span></span>`));
   expect(markup).toContain(`id="${described}"`);
   expect(labelled).not.toBe(described);
+});
+
+// A node option keeps its protocol, latency and address families on the label's row, at its end.
+it('puts a node summary aside on the label row and announces it as the description', () => {
+  const markup = renderToStaticMarkup(
+    <ListBox aria-label="Nodes">
+      <ListBoxItem id="hk" textValue="hk-01 vless 18 ms IPv4/6">
+        <ItemText i={{id: 'hk', label: 'hk-01', nodeName: true}}>
+          <Text slot="description" className="desc aside">
+            <NodeMeta meta={{protocol: 'vless', latency: '18 ms', tone: 'ok', ip: 'IPv4/6'}} />
+          </Text>
+        </ItemText>
+      </ListBoxItem>
+    </ListBox>
+  );
+  expect(markup).toContain('class="rp-item-text"');
+  expect(markup).toMatch(/class="desc aside"[^>]*>.*rp-node-meta/);
+  expect(markup).toContain('rp-node-meta-item proto">vless');
+  expect(markup).toContain('rp-node-meta-item latency ok">18 ms');
+  expect(markup).toContain('rp-node-meta-item ip">IPv4/6');
 });

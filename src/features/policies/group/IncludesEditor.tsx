@@ -76,7 +76,7 @@ export function IncludesEditor({model: m}: {model: GroupDialogView}) {
             </Link>
           )
         }
-        items={m.includes.choices.node}
+        sections={m.includes.nodeSections}
         value={m.includes.selected.node}
         onChange={value => m.includes.change('node', value)}
         isDisabled={m.busy}

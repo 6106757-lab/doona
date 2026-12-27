@@ -1,10 +1,11 @@
 import {useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {poll, useCapabilities, useGroups, useNodes, useProviders, useSteadyNodes} from '../../store';
-import {healthMillis, preferredHealth} from '../../api/selectors';
+import {healthMillis, ipSupport, preferredHealth} from '../../api/selectors';
 import {useMainSourceEdit} from '../../store/mainSource';
 import {useCompleteness, useConfig} from '../../store/config';
 import {editedCard, groupKind, kindFilter, kindQuery, kindView, subscriptionSources} from './view';
-import {groupOwners, outboundLinks, type OutboundCatalogue} from '../shared/groupText';
+import {groupOwners, nodeSourceOf, outboundLinks, type OutboundCatalogue} from '../shared/groupText';
+import type {Provider} from '../../api/model';
 import type {HealthObservation} from '../../api/model';
 import {sameHealth, selectionHealth} from './health';
 import type {PageProps} from '../../shell/routes';
@@ -17,6 +18,8 @@ import {useGroupDialog} from './group/useGroupDialog';
 import {quoteName, isWritableName} from '../../dae/groups';
 import {useT} from '../../i18n';
 import {declaredSubscriptions, uniqueEntries} from '../shared/subscriptionEntries';
+
+const noProviders: Provider[] = [];
 
 export function usePolicies({go, query}: PageProps) {
   const t = useT();
@@ -40,9 +43,9 @@ export function usePolicies({go, query}: PageProps) {
     groups: undefined,
     map: new Map()
   });
-  if (health.from !== nodes.data || health.groups !== groups.data) {
-    const map = selectionHealth(new Map((nodes.data ?? []).map(node => [node.id, preferredHealth(node)])), groups.data ?? []);
-    setHealth({from: nodes.data, groups: groups.data, map: sameHealth(health.map, map) ? health.map : map});
+  if (health.from !== roster || health.groups !== groups.data) {
+    const map = selectionHealth(new Map((roster ?? []).map(node => [node.id, preferredHealth(node)])), groups.data ?? []);
+    setHealth({from: roster, groups: groups.data, map: sameHealth(health.map, map) ? health.map : map});
   }
   const sourceState = useMainSourceEdit();
   const {main, writable, busy, apply, error, retry} = sourceState;
@@ -90,19 +93,24 @@ export function usePolicies({go, query}: PageProps) {
   );
   // Rebuilt only when a name, a declaration or a shown latency changes, so a poll that changes none keeps the cards memoised.
   const groupKey = (runtimeGroups ? (groups.data ?? []).map(group => group.name) : [...owners.keys()]).join('\n');
-  const nodeKey = (nodes.data ?? []).map(node => `${node.id}\u0000${node.name}`).join('\n');
-  const [named, setNamed] = useState<{key: string; nodes: Array<{id: string; name: string}>}>({key: '', nodes: []});
-  if (named.key !== nodeKey) setNamed({key: nodeKey, nodes: (nodes.data ?? []).map(({id, name}) => ({id, name}))});
+  const providerList: Provider[] = providers.data?.providers ?? noProviders;
   const outbounds = useMemo<OutboundCatalogue>(
     () => ({
       groups: groupKey ? groupKey.split('\n') : [],
-      nodes: named.nodes.map(node => {
+      nodes: (roster ?? []).map(node => {
         const observed = health.map.get(node.id);
-        return {name: node.name, tcp: healthMillis(observed), alive: observed?.state === 'unavailable' ? false : undefined};
+        return {
+          name: node.name,
+          tcp: healthMillis(observed),
+          alive: observed?.state === 'unavailable' ? false : undefined,
+          protocol: node.protocol,
+          ...(ipSupport(node.health) ? {ip: ipSupport(node.health)} : {}),
+          ...nodeSourceOf(node, providerList, t)
+        };
       }),
       links: outboundLinks(owners)
     }),
-    [groupKey, named, health.map, owners]
+    [groupKey, roster, health.map, owners, providerList, t]
   );
   // The card whose editor is open outlives its group, so the editor keeps the unsaved edits until it is closed.
   const [editing, setEditing] = useState<string | null>(null);
@@ -154,7 +162,7 @@ export function usePolicies({go, query}: PageProps) {
     cards: edited.gone ? [...kinds.shown, {...edited.gone, gone: true}] : kinds.shown,
     onEditing,
     nodes: roster,
-    providers: providers.data?.providers ?? [],
+    providers: providerList,
     memberSources,
     create,
     createDisabled: !source.writable || !source.main || source.busy,

@@ -16,7 +16,15 @@ export function nodeGridSize(width: number, gap: number, count: number) {
   return {columns, width: Math.max(228, (width - gap * (columns + 1)) / columns), overflows: gap + rows * (56 + gap) > panelHeight};
 }
 
-type GridNode = {id: string; name: string; nodeName: boolean; status: NodeStatus; description: string};
+type GridNode = {
+  id: string;
+  name: string;
+  nodeName: boolean;
+  status: NodeStatus;
+  description: string;
+  protocol?: string | null;
+  ip?: string;
+};
 type NodeGridProps = {
   nodes: GridNode[];
   label: string;
@@ -41,6 +49,8 @@ export function NodeGrid({nodes, label, empty, virtual, selected, current, marks
         name={n.name}
         status={n.status}
         description={n.description}
+        protocol={n.protocol}
+        ip={n.ip}
         current={!selectable && current === n.id}
         mark={marks[n.id]}
       />

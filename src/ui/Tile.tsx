@@ -6,6 +6,7 @@ import {cx} from './cx';
 import {TextTooltip} from './Tooltip';
 import {NodeName} from './NodeName';
 import {Badge} from './Badge';
+import {NodeMeta} from './NodeMeta';
 import {TileHead, type TileHeader} from './Card';
 
 // A tile that opens a page; `tile` captions it with its label.
@@ -74,10 +75,19 @@ export function RuleRef({expression, href, tooltip, className}: {expression: str
 // The caller owns the container (a toggle button, a grid item or a plain card) and marks the current one.
 export type NodeStatus = {text: string; tone?: 'ok' | 'warn' | 'err'; badge?: string};
 // `mark` tags a member in place that is not the one selection, such as the member one network uses.
-type NodeTileProps = {name: string; nodeName: boolean; status: NodeStatus; description: string; current?: boolean; mark?: string};
+type NodeTileProps = {
+  name: string;
+  nodeName: boolean;
+  status: NodeStatus;
+  description: string;
+  protocol?: string | null;
+  ip?: string;
+  current?: boolean;
+  mark?: string;
+};
 // A measured latency is green below 100 ms, yellow below 300 ms and red from there; a node that did not answer is red too.
 export const latencyTone = (ms: number): 'ok' | 'warn' | 'err' => (ms < 100 ? 'ok' : ms < 300 ? 'warn' : 'err');
-export function NodeTile({name, nodeName, status, description, current, mark}: NodeTileProps) {
+export function NodeTile({name, nodeName, status, description, protocol, ip, current, mark}: NodeTileProps) {
   const t = useT();
   return (
     <>
@@ -87,7 +97,8 @@ export function NodeTile({name, nodeName, status, description, current, mark}: N
         {status.text && <span className={cx('ms', status.tone)}>{status.text}</span>}
       </span>
       <span className="s">
-        {description.trim() ? <TextTooltip>{description}</TextTooltip> : description}
+        {description.trim() ? <TextTooltip className="rp-node-desc">{description}</TextTooltip> : <span className="rp-node-desc">{description}</span>}
+        {(protocol || ip) && <NodeMeta meta={{protocol, ip}} />}
         {(mark || current) && <span className="cur">{mark ?? t('ui.current')}</span>}
       </span>
     </>

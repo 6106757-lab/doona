@@ -16,7 +16,12 @@ describe('draft members', () => {
   it('offers draft members from name, subscription and nested group filters', () => {
     expect(draftMembers(["subtag(asia) && name(keyword: 'hk')", 'group(relay)'], input, t).map(member => member.name)).toEqual(['relay', 'hk-01']);
     const members = draftMembers(["subtag(asia) && name(keyword: 'hk')", 'group(relay)'], input, t);
-    expect(memberSections(members, [], t)[1].items.map(member => member.nodeName)).toEqual([false, true]);
+    const sections = memberSections(members, [], t);
+    expect(sections.find(section => section.title === 'Groups')?.items.map(member => member.nodeName)).toEqual([false]);
+    expect(sections.flatMap(section => section.items).find(item => item.label === 'hk-01')).toMatchObject({
+      nodeName: true,
+      meta: {protocol: 'vless'}
+    });
     expect(draftMembers(['name(sg-01)'], input, t).map(member => member.name)).toEqual(['sg-01']);
     expect(draftMembers(['group(relay)'], input, t)).toEqual([{name: 'relay', nodeName: false, status: {text: '', badge: t('ui.group')}}]);
   });
