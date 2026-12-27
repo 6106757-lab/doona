@@ -62,7 +62,8 @@ for (const scheme of ['light', 'dark'])
       await expect(tables.first().locator('[role=row][data-key]').first()).toBeVisible();
       for (const table of await tables.all()) {
         const grid = table.locator('[role=grid]');
-        await scrollTableToEnd(grid);
+        // On a phone the Actions column follows the primary name and latency columns, and the virtual grid mounts only
+        // the columns near the viewport, so reveal Actions from the start rather than scrolling past it to the end.
         const header = grid.getByRole('columnheader', {name: /Actions/});
         await header.scrollIntoViewIfNeeded();
         await expect(header).toHaveAccessibleName(/Actions/);

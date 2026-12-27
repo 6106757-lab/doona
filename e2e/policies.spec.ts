@@ -492,7 +492,7 @@ test('the edit dialog makes a node the final outbound and None clears it', async
     await page.getByRole('searchbox', {name: 'Filter outbounds'}).fill(name);
     const option = list.getByRole('option', {name: new RegExp(`^${name}`)});
     await scrollIntoList(option);
-    await expect(option.locator('.desc')).toHaveClass(`desc ${tone}`);
+    await expect(option.locator('.rp-node-meta-item.latency')).toHaveClass(`rp-node-meta-item latency ${tone}`);
   }
   await page.getByRole('searchbox', {name: 'Filter outbounds'}).fill('SG-0');
   await expect(list.getByRole('option')).toHaveText([/^sg-01/]);

@@ -398,7 +398,8 @@ for (const width of [1440, 390]) {
     const option = page.getByRole('option', {name, exact: true});
     await expect(option).toBeVisible();
     const controlSize = await option.evaluate(el => Number.parseFloat(getComputedStyle(el).getPropertyValue('--rp-control')));
-    expect((await box(option)).height).toBeLessThanOrEqual(controlSize);
+    // On a phone a node option stacks the name above its protocol, latency and IP summary, so it takes two lines.
+    expect((await box(option)).height).toBeLessThanOrEqual(width === 390 ? controlSize * 1.5 : controlSize);
     await expect(option.locator('.rp-truncate')).toHaveCSS('white-space', 'nowrap');
     await option.click();
     await page.keyboard.press('Escape');

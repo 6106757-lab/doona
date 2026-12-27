@@ -82,15 +82,19 @@ for (const width of [320, 360, 390])
             }
           }
           await scrollTableToEnd(grid);
-          const header = grid.locator('[role=columnheader][data-key="kind"], [role=columnheader][data-key="protocol"]');
-          // Native source columns stay mounted; virtual node columns materialise as they scroll into view.
-          if (await grid.locator('[role=columnheader][data-key="kind"]').count()) {
-            await grid.locator('[role=columnheader][data-key="kind"]').scrollIntoViewIfNeeded();
-          } else {
-            await expect(header).toHaveCount(1);
-            await header.scrollIntoViewIfNeeded();
+          // Virtual columns materialise as they scroll into view; step back left until the protocol column is mounted,
+          // then reveal it fully inside the scrollport.
+          const protocolHeader = grid.locator('[role=columnheader][data-key="protocol"]');
+          for (let step = 0; step < 6 && !(await protocolHeader.count()); step++) {
+            await grid.evaluate(el => {
+              const scroller = el.tagName === 'TABLE' ? el.parentElement! : el;
+              scroller.scrollLeft -= 120;
+            });
+            await page.waitForTimeout(100);
           }
-          await expect.poll(() => fits(header)).toBe(true);
+          await expect(protocolHeader).toHaveCount(1);
+          await protocolHeader.scrollIntoViewIfNeeded();
+          await expect.poll(() => fits(protocolHeader)).toBe(true);
           // Source pills and protocol values must fit both the cell and the visible scrollport.
           const text = (await grid.locator('.rp-badge').count()) ? grid.locator('.rp-badge') : grid.getByText('shadowsocks', {exact: true});
           await expect(text.first()).toBeVisible();
